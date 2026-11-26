@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,11 @@ import br.com.reis_wedding.exception.RecursoNaoEncontradoException;
 import br.com.reis_wedding.repository.AcompanhanteRepository;
 import br.com.reis_wedding.repository.CasamentoRepository;
 import br.com.reis_wedding.repository.ConviteRepository;
+import br.com.reis_wedding.repository.UsuarioRepository;
+import br.com.reis_wedding.entity.Usuario;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 
 @Service
 public class ConviteService {
@@ -31,15 +37,18 @@ public class ConviteService {
     private final ConviteRepository conviteRepository;
     private final CasamentoRepository casamentoRepository;
     private final AcompanhanteRepository acompanhanteRepository;
+    private final UsuarioRepository usuarioRepository;
 
     public ConviteService(
             ConviteRepository conviteRepository,
             CasamentoRepository casamentoRepository,
-            AcompanhanteRepository acompanhanteRepository) {
+            AcompanhanteRepository acompanhanteRepository,
+            UsuarioRepository usuarioRepository) {
 
         this.conviteRepository = conviteRepository;
         this.casamentoRepository = casamentoRepository;
         this.acompanhanteRepository = acompanhanteRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     // =========================================================
@@ -50,6 +59,13 @@ public class ConviteService {
     public ConviteResponseDTO salvar(
             Long casamentoId,
             Convite convite) {
+
+        validarAcessoCasamento(casamentoId);
+
+        if (convite == null || convite.getId() != null) {
+            throw new IllegalArgumentException(
+                    "Informe um novo convite, sem ID.");
+        }
 
         Casamento casamento = casamentoRepository.findById(casamentoId)
                 .orElseThrow(() ->
@@ -69,7 +85,12 @@ public class ConviteService {
     // LISTAR TODOS OS CONVITES
     // =========================================================
 
+    @Transactional(readOnly = true)
     public List<ConviteResponseDTO> listarTodos() {
+
+        if (!isMasterAdmin()) {
+            throw new AccessDeniedException("Acesso exclusivo do MASTER_ADMIN.");
+        }
 
         return conviteRepository.findAll()
                 .stream()
@@ -81,8 +102,11 @@ public class ConviteService {
     // LISTAR CONVITES POR CASAMENTO
     // =========================================================
 
+    @Transactional(readOnly = true)
     public List<ConviteResponseDTO> listarPorCasamento(
             Long casamentoId) {
+
+        validarAcessoCasamento(casamentoId);
 
         return conviteRepository.findByCasamentoId(casamentoId)
                 .stream()
@@ -96,6 +120,8 @@ public class ConviteService {
 
     @Transactional
     public ConviteResponseDTO confirmarPresenca(Long conviteId) {
+
+        validarAcessoConvite(conviteId);
 
         Convite convite = conviteRepository.findById(conviteId)
                 .orElseThrow(() ->
@@ -125,6 +151,8 @@ public class ConviteService {
 
     @Transactional
     public ConviteResponseDTO recusarPresenca(Long conviteId) {
+
+        validarAcessoConvite(conviteId);
 
         Convite convite = conviteRepository.findById(conviteId)
                 .orElseThrow(() ->
@@ -267,6 +295,7 @@ public class ConviteService {
     // BUSCAR CONVITE POR TOKEN
     // =========================================================
 
+    @Transactional(readOnly = true)
     public ConviteResponseDTO buscarPorToken(String token) {
 
         Convite convite = conviteRepository.findByToken(token)
@@ -285,6 +314,8 @@ public class ConviteService {
     public ConviteResponseDTO alterarLimiteAcompanhantes(
             Long conviteId,
             Integer novoLimite) {
+
+        validarAcessoConvite(conviteId);
 
         Convite convite = conviteRepository.findById(conviteId)
                 .orElseThrow(() ->
@@ -373,6 +404,52 @@ public class ConviteService {
         dto.setPrazoRsvpEncerrado(prazoEncerrado);
 
         return dto;
+    }
+
+    // VALIDAR AUTORIZAÇÃO ADMINISTRATIVA
+    private Authentication obterAutenticacao() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()
+                || auth instanceof AnonymousAuthenticationToken) {
+            throw new AccessDeniedException("Usuário não autenticado.");
+        }
+        return auth;
+    }
+
+    private boolean possuiRole(Authentication auth, String role) {
+        return auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_" + role));
+    }
+
+    private boolean isMasterAdmin() {
+        return possuiRole(obterAutenticacao(), "MASTER_ADMIN");
+    }
+
+    private void validarAcessoCasamento(Long casamentoId) {
+        Authentication auth = obterAutenticacao();
+        if (casamentoId == null || casamentoId <= 0) {
+            throw new AccessDeniedException("Casamento inválido.");
+        }
+        if (possuiRole(auth, "MASTER_ADMIN")) return;
+        if (!possuiRole(auth, "CASAMENTO_ADMIN")) {
+            throw new AccessDeniedException("Perfil sem permissão.");
+        }
+        Usuario usuario = usuarioRepository.findByEmail(auth.getName())
+                .orElseThrow(() -> new AccessDeniedException("Usuário não encontrado."));
+        if (usuario.getCasamento() == null
+                || !casamentoId.equals(usuario.getCasamento().getId())) {
+            throw new AccessDeniedException("Você não possui acesso a este casamento.");
+        }
+    }
+
+    private void validarAcessoConvite(Long conviteId) {
+        obterAutenticacao();
+        if (conviteId == null || conviteId <= 0) {
+            throw new AccessDeniedException("Convite inválido.");
+        }
+        Convite convite = conviteRepository.findById(conviteId)
+                .orElseThrow(() -> new AccessDeniedException("Convite indisponível ou sem permissão."));
+        validarAcessoCasamento(convite.getCasamento().getId());
     }
 
     // FIM DO ARQUIVO

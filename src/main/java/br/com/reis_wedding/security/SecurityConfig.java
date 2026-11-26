@@ -1,0 +1,224 @@
+package br.com.reis_wedding.security;
+
+import java.util.List;
+
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+@Configuration
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthenticationFilter) {
+
+        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+    }
+
+    // =========================================================
+    // CONFIGURAÇÃO DE SEGURANÇA
+    // =========================================================
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
+
+        http
+            .cors(cors -> cors.configurationSource(
+                corsConfigurationSource()
+            ))
+
+            .csrf(csrf -> csrf.disable())
+
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+
+            .authorizeHttpRequests(auth -> auth
+
+                // Login público.
+                .requestMatchers("/auth/login")
+                    .permitAll()
+
+                // RSVP público.
+                .requestMatchers("/wedding/rsvp/**")
+                    .permitAll()
+
+                // =================================================
+                // CONVITES - ENDPOINTS PÚBLICOS POR TOKEN
+                // =================================================
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/convites/token/*"
+                ).permitAll()
+
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/convites/token/*/confirmar",
+                    "/convites/token/*/recusar"
+                ).permitAll()
+
+                // =================================================
+                // CONVITES - ENDPOINTS ADMINISTRATIVOS
+                // =================================================
+
+                .requestMatchers(
+                    "/convites",
+                    "/convites/**"
+                ).hasAnyRole(
+                    "MASTER_ADMIN",
+                    "CASAMENTO_ADMIN"
+                )
+
+                // =================================================
+                // GERENCIAMENTO GLOBAL DOS CASAMENTOS
+                // =================================================
+
+                .requestMatchers(
+                    "/casamentos",
+                    "/casamentos/**"
+                ).hasRole("MASTER_ADMIN")
+
+                // =================================================
+                // CONSULTA DO PRÓPRIO CASAMENTO
+                // =================================================
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/admin/casamento"
+                ).hasRole("CASAMENTO_ADMIN")
+
+                // =================================================
+                // DEMAIS ROTAS ADMINISTRATIVAS
+                // =================================================
+
+                .requestMatchers("/admin/**")
+                    .hasAnyRole(
+                        "MASTER_ADMIN",
+                        "CASAMENTO_ADMIN"
+                    )
+
+                // Temporário: preservar demais endpoints.
+                // Revisar antes da produção.
+                .anyRequest().permitAll()
+            )
+
+            .addFilterBefore(
+                jwtAuthenticationFilter,
+                UsernamePasswordAuthenticationFilter.class
+            );
+
+        return http.build();
+    }
+
+    // =========================================================
+    // CONFIGURAÇÃO CORS
+    // =========================================================
+
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration configuration =
+                new CorsConfiguration();
+
+        configuration.setAllowedOrigins(
+            List.of("http://localhost:4200")
+        );
+
+        configuration.setAllowedMethods(
+            List.of(
+                "GET",
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE",
+                "OPTIONS"
+            )
+        );
+
+        configuration.setAllowedHeaders(
+            List.of(
+                "Authorization",
+                "Content-Type",
+                "Accept"
+            )
+        );
+
+        configuration.setExposedHeaders(
+            List.of("Authorization")
+        );
+
+        configuration.setAllowCredentials(false);
+
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration(
+            "/**",
+            configuration
+        );
+
+        return source;
+    }
+
+    // =========================================================
+    // REGISTRO DO FILTRO JWT
+    // =========================================================
+
+    @Bean
+    public FilterRegistrationBean<JwtAuthenticationFilter>
+            jwtFilterRegistration(
+                JwtAuthenticationFilter jwtAuthenticationFilter) {
+
+        FilterRegistrationBean<JwtAuthenticationFilter> registration =
+                new FilterRegistrationBean<>(jwtAuthenticationFilter);
+
+        registration.setEnabled(false);
+
+        return registration;
+    }
+
+    // =========================================================
+    // CODIFICAÇÃO DE SENHAS
+    // =========================================================
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+
+        return new BCryptPasswordEncoder();
+    }
+
+    // =========================================================
+    // GERENCIADOR DE AUTENTICAÇÃO
+    // =========================================================
+
+    @Bean
+    public AuthenticationManager authenticationManager(
+            AuthenticationConfiguration configuration)
+            throws Exception {
+
+        return configuration.getAuthenticationManager();
+    }
+
+    // =========================================================
+    // FIM DO ARQUIVO
+    // SECURITYCONFIG.JAVA - REIS WEDDING
+    // =========================================================
+}
