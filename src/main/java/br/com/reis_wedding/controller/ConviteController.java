@@ -1,10 +1,10 @@
+
 package br.com.reis_wedding.controller;
 
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,10 +16,14 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.reis_wedding.dto.ConviteResponseDTO;
+import br.com.reis_wedding.dto.AtualizacaoConviteRequestDTO;
 import br.com.reis_wedding.dto.ConfirmacaoPresencaRequestDTO;
-
+import br.com.reis_wedding.dto.GerenciamentoAcompanhantesRequestDTO;
+import br.com.reis_wedding.dto.GerenciamentoAcompanhantesRequestDTO.AcompanhanteDTO;
 import br.com.reis_wedding.entity.Convite;
 import br.com.reis_wedding.service.ConviteService;
+
+import jakarta.validation.Valid;
 
 // =========================================================
 // CONTROLLER - CONVITES
@@ -169,6 +173,54 @@ public class ConviteController {
     }
 
     // =========================================================
+    // ATUALIZAR DADOS DO CONVIDADO
+    // =========================================================
+
+    @PutMapping("/{conviteId}")
+    public ResponseEntity<ConviteResponseDTO> atualizar(
+            @PathVariable Long conviteId,
+            @Valid @RequestBody AtualizacaoConviteRequestDTO request) {
+
+        return ResponseEntity.ok(
+                conviteService.atualizar(conviteId, request)
+        );
+    }
+
+    // =========================================================
+    // LISTAR ACOMPANHANTES - ADMINISTRATIVO
+    // Retorna os IDs e nomes dos acompanhantes
+    // =========================================================
+
+    @GetMapping("/{conviteId}/acompanhantes")
+    public ResponseEntity<List<AcompanhanteDTO>> listarAcompanhantes(
+            @PathVariable Long conviteId) {
+
+        return ResponseEntity.ok(
+                conviteService.listarAcompanhantes(conviteId)
+        );
+    }
+
+    // =========================================================
+    // GERENCIAR ACOMPANHANTES - ADMINISTRATIVO
+    // Permite adicionar, editar e remover acompanhantes
+    // Permitido mesmo após o prazo do RSVP
+    // =========================================================
+
+    @PutMapping("/{conviteId}/acompanhantes")
+    public ResponseEntity<ConviteResponseDTO> atualizarAcompanhantes(
+            @PathVariable Long conviteId,
+            @Valid @RequestBody GerenciamentoAcompanhantesRequestDTO request) {
+
+        return ResponseEntity.ok(
+                conviteService.atualizarAcompanhantes(
+                        conviteId,
+                        request
+                )
+        );
+    }
+
+    // =========================================================
     // FIM DO ARQUIVO
     // =========================================================
+
 }

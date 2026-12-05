@@ -1,3 +1,4 @@
+
 package br.com.reis_wedding.dto;
 
 import java.time.LocalDate;
@@ -20,7 +21,18 @@ public class ConviteResponseDTO {
     private LocalDateTime updatedAt;
     private String token;
 
-    // Dados adicionais para o RSVP
+    // =========================================================
+    // DADOS DO CASAMENTO - CONVITE DIGITAL
+    // =========================================================
+
+    private String nomeNoivo;
+    private String nomeNoiva;
+    private LocalDate dataEvento;
+
+    // =========================================================
+    // DADOS ADICIONAIS PARA O RSVP
+    // =========================================================
+
     private List<String> acompanhantes = new ArrayList<>();
     private LocalDate dataLimiteRsvp;
     private Boolean prazoRsvpEncerrado;
@@ -47,6 +59,42 @@ public class ConviteResponseDTO {
 
     public void setCasamentoId(Long casamentoId) {
         this.casamentoId = casamentoId;
+    }
+
+    // =========================================================
+    // NOME DO NOIVO
+    // =========================================================
+
+    public String getNomeNoivo() {
+        return nomeNoivo;
+    }
+
+    public void setNomeNoivo(String nomeNoivo) {
+        this.nomeNoivo = nomeNoivo;
+    }
+
+    // =========================================================
+    // NOME DA NOIVA
+    // =========================================================
+
+    public String getNomeNoiva() {
+        return nomeNoiva;
+    }
+
+    public void setNomeNoiva(String nomeNoiva) {
+        this.nomeNoiva = nomeNoiva;
+    }
+
+    // =========================================================
+    // DATA DO CASAMENTO
+    // =========================================================
+
+    public LocalDate getDataEvento() {
+        return dataEvento;
+    }
+
+    public void setDataEvento(LocalDate dataEvento) {
+        this.dataEvento = dataEvento;
     }
 
     // =========================================================
@@ -179,5 +227,7 @@ public class ConviteResponseDTO {
         this.prazoRsvpEncerrado = prazoRsvpEncerrado;
     }
 
-    // FIM DO ARQUIVO
+    // =========================================================
+    // FIM DO ARQUIVO CONVITERESPONSEDTO.JAVA
+    // =========================================================
 }

@@ -5,6 +5,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -248,18 +252,79 @@ public class CasamentoService {
     @Transactional
     public Casamento atualizar(Long id, Casamento dados) {
 
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()
+                || auth instanceof AnonymousAuthenticationToken
+                || auth.getAuthorities().stream().noneMatch(
+                        a -> "ROLE_MASTER_ADMIN".equals(a.getAuthority()))) {
+            throw new AccessDeniedException("Perfil sem permissão.");
+        }
+
         Casamento casamento = buscarPorId(id);
 
-        casamento.setNomeNoivo(dados.getNomeNoivo());
+        return aplicarConfiguracoes(casamento, dados);
+    }
 
-        casamento.setNomeNoiva(dados.getNomeNoiva());
+    // =========================================================
+    // CONFIGURACOES DO CASAMENTO DO ADMINISTRADOR AUTENTICADO
+    // =========================================================
 
+    @Transactional(readOnly = true)
+    public Casamento consultarMeuCasamento() {
+        return obterCasamentoDoAdministrador();
+    }
+
+    @Transactional
+    public Casamento atualizarMeuCasamento(Casamento dados) {
+        Casamento casamento = obterCasamentoDoAdministrador();
+        return aplicarConfiguracoes(casamento, dados);
+    }
+
+    private Casamento obterCasamentoDoAdministrador() {
+        Authentication auth = SecurityContextHolder.getContext()
+                .getAuthentication();
+
+        if (auth == null || !auth.isAuthenticated()
+                || auth instanceof AnonymousAuthenticationToken) {
+            throw new AccessDeniedException("Usuário não autenticado.");
+        }
+
+        boolean administrador = auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_CASAMENTO_ADMIN".equals(a.getAuthority()));
+
+        if (!administrador) {
+            throw new AccessDeniedException("Perfil sem permissão.");
+        }
+
+        Usuario usuario = usuarioRepository.findByEmail(auth.getName())
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Usuário não encontrado."));
+
+        if (usuario.getCasamento() == null
+                || usuario.getCasamento().getId() == null) {
+            throw new AccessDeniedException(
+                    "Administrador sem casamento vinculado.");
+        }
+
+        return casamentoRepository.findById(usuario.getCasamento().getId())
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Casamento indisponível ou sem permissão."));
+    }
+
+    private Casamento aplicarConfiguracoes(Casamento casamento, Casamento dados) {
+        if (dados == null) {
+            throw new IllegalArgumentException(
+                    "Os dados do casamento são obrigatórios.");
+        }
+
+        String nomeNoivo = validarNome(dados.getNomeNoivo(), "noivo");
+        String nomeNoiva = validarNome(dados.getNomeNoiva(), "noiva");
+        validarDatas(dados);
+
+        casamento.setNomeNoivo(nomeNoivo);
+        casamento.setNomeNoiva(nomeNoiva);
         casamento.setDataEvento(dados.getDataEvento());
-
-        casamento.setDataLimiteRsvp(
-                dados.getDataLimiteRsvp());
-
-        validarDatas(casamento);
+        casamento.setDataLimiteRsvp(dados.getDataLimiteRsvp());
 
         return casamentoRepository.save(casamento);
     }
@@ -280,12 +345,12 @@ public class CasamentoService {
                     "A data-limite do RSVP é obrigatória.");
         }
 
-        if (!casamento.getDataLimiteRsvp()
-                .isBefore(casamento.getDataEvento())) {
+        if (casamento.getDataLimiteRsvp()
+                .isAfter(casamento.getDataEvento())) {
 
             throw new IllegalArgumentException(
-                    "A data-limite do RSVP deve ser "
-                            + "anterior à data do casamento.");
+                    "A data-limite do RSVP não pode ser "
+                            + "posterior à data do casamento.");
         }
     }
 

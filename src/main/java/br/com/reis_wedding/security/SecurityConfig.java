@@ -106,6 +106,21 @@ public class SecurityConfig {
                 ).hasRole("CASAMENTO_ADMIN")
 
                 // =================================================
+                // CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
+                // NOVA IMPLEMENTAÇÃO
+                // =================================================
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/admin/casamento/configuracoes"
+                ).hasRole("CASAMENTO_ADMIN")
+
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/admin/casamento/configuracoes"
+                ).hasRole("CASAMENTO_ADMIN")
+
+                // =================================================
                 // DEMAIS ROTAS ADMINISTRATIVAS
                 // =================================================
 

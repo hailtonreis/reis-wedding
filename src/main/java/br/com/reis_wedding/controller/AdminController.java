@@ -3,26 +3,37 @@ package br.com.reis_wedding.controller;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import jakarta.validation.Valid;
+
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.reis_wedding.dto.AtualizacaoCasamentoRequestDTO;
 import br.com.reis_wedding.entity.Casamento;
 import br.com.reis_wedding.entity.Usuario;
 import br.com.reis_wedding.repository.UsuarioRepository;
+import br.com.reis_wedding.service.CasamentoService;
 
 @RestController
 @RequestMapping("/admin")
 public class AdminController {
 
     private final UsuarioRepository usuarioRepository;
+    private final CasamentoService casamentoService;
 
     public AdminController(
-            UsuarioRepository usuarioRepository) {
+            UsuarioRepository usuarioRepository,
+            CasamentoService casamentoService) {
+
         this.usuarioRepository = usuarioRepository;
+        this.casamentoService = casamentoService;
     }
 
     // =========================================================
@@ -51,6 +62,7 @@ public class AdminController {
         resposta.put("role", usuario.getRole());
 
         // MASTER_ADMIN não precisa de casamento vinculado.
+
         if ("MASTER_ADMIN".equals(usuario.getRole())
                 || "ROLE_MASTER_ADMIN".equals(usuario.getRole())) {
 
@@ -62,6 +74,7 @@ public class AdminController {
         }
 
         // CASAMENTO_ADMIN precisa de vínculo direto.
+
         Casamento casamento = usuario.getCasamento();
 
         if (casamento == null) {
@@ -75,6 +88,7 @@ public class AdminController {
 
     // =========================================================
     // CONSULTAR CASAMENTO DO ADMINISTRADOR
+    // ENDPOINT EXISTENTE
     // =========================================================
 
     @GetMapping("/casamento")
@@ -114,6 +128,76 @@ public class AdminController {
     }
 
     // =========================================================
+    // CONSULTAR CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
+    // NOVA IMPLEMENTAÇÃO
+    // ACESSO RESTRITO AO CASAMENTO_ADMIN
+    // =========================================================
+
+    @GetMapping("/casamento/configuracoes")
+    @PreAuthorize("hasRole('CASAMENTO_ADMIN')")
+    public ResponseEntity<Map<String, Object>>
+            consultarConfiguracoesCasamento() {
+
+        Casamento casamento =
+                casamentoService.consultarMeuCasamento();
+
+        return ResponseEntity.ok(
+                montarRespostaConfiguracoes(casamento)
+        );
+    }
+
+    // =========================================================
+    // ATUALIZAR CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
+    // NOVA IMPLEMENTAÇÃO
+    // ACESSO RESTRITO AO CASAMENTO_ADMIN
+    // =========================================================
+
+    @PutMapping("/casamento/configuracoes")
+    @PreAuthorize("hasRole('CASAMENTO_ADMIN')")
+    public ResponseEntity<Map<String, Object>>
+            atualizarConfiguracoesCasamento(
+                    @Valid @RequestBody
+                    AtualizacaoCasamentoRequestDTO request) {
+
+        // Transfere exclusivamente os campos permitidos.
+
+        Casamento dados = new Casamento();
+
+        dados.setNomeNoivo(request.nomeNoivo());
+        dados.setNomeNoiva(request.nomeNoiva());
+        dados.setDataEvento(request.dataEvento());
+        dados.setDataLimiteRsvp(request.dataLimiteRsvp());
+
+        // O serviço identifica o casamento pelo
+        // administrador autenticado.
+
+        Casamento casamentoAtualizado =
+                casamentoService.atualizarMeuCasamento(dados);
+
+        return ResponseEntity.ok(
+                montarRespostaConfiguracoes(casamentoAtualizado)
+        );
+    }
+
+    // =========================================================
+    // MONTAR RESPOSTA DAS CONFIGURAÇÕES DO CASAMENTO
+    // =========================================================
+
+    private Map<String, Object> montarRespostaConfiguracoes(
+            Casamento casamento) {
+
+        Map<String, Object> resposta = new LinkedHashMap<>();
+
+        resposta.put("casamentoId", casamento.getId());
+        resposta.put("nomeNoivo", casamento.getNomeNoivo());
+        resposta.put("nomeNoiva", casamento.getNomeNoiva());
+        resposta.put("dataEvento", casamento.getDataEvento());
+        resposta.put("dataLimiteRsvp", casamento.getDataLimiteRsvp());
+
+        return resposta;
+    }
+
+    // =========================================================
     // VALIDAR PERFIL DO ADMINISTRADOR DO CASAMENTO
     // =========================================================
 
@@ -122,9 +206,9 @@ public class AdminController {
         return "CASAMENTO_ADMIN".equals(usuario.getRole())
                 || "ROLE_CASAMENTO_ADMIN".equals(usuario.getRole());
     }
-
-    // =========================================================
-    // FIM DO ARQUIVO
-    // ADMINCONTROLLER.JAVA - REIS WEDDING
-    // =========================================================
 }
+
+// =========================================================
+// FIM DO ARQUIVO
+// ADMINCONTROLLER.JAVA - REIS WEDDING
+// =========================================================
