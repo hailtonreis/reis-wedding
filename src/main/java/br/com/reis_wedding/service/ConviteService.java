@@ -32,6 +32,7 @@ import br.com.reis_wedding.entity.Usuario;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import br.com.reis_wedding.dto.ConviteMetadadosResponseDTO;
 @Service
 public class ConviteService {
     private static final ZoneId FUSO_HORARIO =
@@ -229,6 +230,27 @@ public class ConviteService {
                                 "Convite não encontrado"));
         return converterParaDTO(convite);
     }
+    // =========================================================
+    // BUSCAR METADADOS PUBLICOS DO CONVITE POR TOKEN
+    // =========================================================
+
+    @Transactional(readOnly = true)
+    public ConviteMetadadosResponseDTO buscarMetadadosPorToken(
+            String token) {
+
+        Convite convite = conviteRepository.findByToken(token)
+                .orElseThrow(() ->
+                        new RecursoNaoEncontradoException(
+                                "Convite não encontrado"));
+
+        return new ConviteMetadadosResponseDTO(
+                convite.getCasamento().getNomeNoivo(),
+                convite.getCasamento().getNomeNoiva(),
+                convite.getCasamento().getDataEvento());
+    }
+
+    // FIM DO METODO BUSCAR METADADOS PUBLICOS
+
     // =========================================================
     // ATUALIZAR DADOS DO CONVIDADO (ADMINISTRATIVO)
     // Permitido mesmo após o prazo do RSVP

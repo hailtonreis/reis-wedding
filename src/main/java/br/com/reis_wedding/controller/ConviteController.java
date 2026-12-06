@@ -22,6 +22,7 @@ import br.com.reis_wedding.dto.GerenciamentoAcompanhantesRequestDTO;
 import br.com.reis_wedding.dto.GerenciamentoAcompanhantesRequestDTO.AcompanhanteDTO;
 import br.com.reis_wedding.entity.Convite;
 import br.com.reis_wedding.service.ConviteService;
+import br.com.reis_wedding.dto.ConviteMetadadosResponseDTO;
 
 import jakarta.validation.Valid;
 
@@ -97,6 +98,22 @@ public class ConviteController {
                 conviteService.buscarPorToken(token)
         );
     }
+
+    // =========================================================
+    // BUSCAR METADADOS PUBLICOS DO CONVITE PELO TOKEN
+    // Utilizado na renderizacao SSR e Open Graph
+    // =========================================================
+
+    @GetMapping("/token/{token}/metadados")
+    public ResponseEntity<ConviteMetadadosResponseDTO> buscarMetadadosPorToken(
+            @PathVariable String token) {
+
+        return ResponseEntity.ok()
+                .header("Cache-Control", "private, no-store, max-age=0")
+                .body(conviteService.buscarMetadadosPorToken(token));
+    }
+
+    // FIM DO ENDPOINT DE METADADOS PUBLICOS
 
     // =========================================================
     // CONFIRMAR PRESENÇA PELO TOKEN

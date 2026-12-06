@@ -66,7 +66,8 @@ public class SecurityConfig {
 
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/convites/token/*"
+                    "/convites/token/*",
+                    "/convites/token/*/metadados"
                 ).permitAll()
 
                 .requestMatchers(
