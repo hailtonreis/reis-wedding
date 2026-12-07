@@ -244,12 +244,14 @@ public class ConviteService {
                                 "Convite não encontrado"));
 
         return new ConviteMetadadosResponseDTO(
+                convite.getCasamento().getId(),
                 convite.getCasamento().getNomeNoivo(),
                 convite.getCasamento().getNomeNoiva(),
                 convite.getCasamento().getDataEvento());
     }
 
     // FIM DO METODO BUSCAR METADADOS PUBLICOS
+
 
     // =========================================================
     // ATUALIZAR DADOS DO CONVIDADO (ADMINISTRATIVO)

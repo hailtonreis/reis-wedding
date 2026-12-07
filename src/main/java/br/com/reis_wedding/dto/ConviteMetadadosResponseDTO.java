@@ -4,8 +4,12 @@ import java.time.LocalDate;
 
 public class ConviteMetadadosResponseDTO {
 
+    private Long casamentoId;
+
     private String nomeNoivo;
+
     private String nomeNoiva;
+
     private LocalDate dataEvento;
 
     // =========================================================
@@ -13,13 +17,23 @@ public class ConviteMetadadosResponseDTO {
     // =========================================================
 
     public ConviteMetadadosResponseDTO(
+            Long casamentoId,
             String nomeNoivo,
             String nomeNoiva,
             LocalDate dataEvento) {
 
+        this.casamentoId = casamentoId;
         this.nomeNoivo = nomeNoivo;
         this.nomeNoiva = nomeNoiva;
         this.dataEvento = dataEvento;
+    }
+
+    // =========================================================
+    // IDENTIFICADOR DO CASAMENTO
+    // =========================================================
+
+    public Long getCasamentoId() {
+        return casamentoId;
     }
 
     // =========================================================
@@ -49,4 +63,5 @@ public class ConviteMetadadosResponseDTO {
     // =========================================================
     // FIM DO ARQUIVO CONVITEMETADADOSRESPONSEDTO.JAVA
     // =========================================================
+
 }
