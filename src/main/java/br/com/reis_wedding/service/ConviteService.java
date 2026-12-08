@@ -123,19 +123,33 @@ public class ConviteService {
     // =========================================================
     @Transactional
     public ConviteResponseDTO recusarPresenca(Long conviteId) {
+
         validarAcessoConvite(conviteId);
+
         Convite convite = conviteRepository.findById(conviteId)
                 .orElseThrow(() ->
                         new RecursoNaoEncontradoException(
                                 "Convite não encontrado"));
+
         validarPrazoRsvp(convite);
+
+        // Remove os acompanhantes da confirmação cancelada
+        acompanhanteRepository.deleteByConviteId(convite.getId());
+        acompanhanteRepository.flush();
+
         LocalDateTime agora = LocalDateTime.now(FUSO_HORARIO);
+
         convite.setStatus(StatusConvite.RECUSADO);
         convite.setDataConfirmacao(null);
         convite.setUpdatedAt(agora);
+
         Convite conviteSalvo = conviteRepository.save(convite);
+
         return converterParaDTO(conviteSalvo);
     }
+
+    // FIM DO MÉTODO RECUSAR PRESENÇA POR ID
+
     // =========================================================
     // CONFIRMAR PRESENÇA POR TOKEN
     // COM GESTÃO DE ACOMPANHANTES
@@ -212,6 +226,11 @@ public class ConviteService {
                                 "Convite não encontrado"));
         // Verifica a data-limite do RSVP
         validarPrazoRsvp(convite);
+
+        // Remove os acompanhantes da confirmação cancelada
+        acompanhanteRepository.deleteByConviteId(convite.getId());
+        acompanhanteRepository.flush();
+
         LocalDateTime agora = LocalDateTime.now(FUSO_HORARIO);
         convite.setStatus(StatusConvite.RECUSADO);
         convite.setDataConfirmacao(null);
@@ -251,7 +270,6 @@ public class ConviteService {
     }
 
     // FIM DO METODO BUSCAR METADADOS PUBLICOS
-
 
     // =========================================================
     // ATUALIZAR DADOS DO CONVIDADO (ADMINISTRATIVO)
