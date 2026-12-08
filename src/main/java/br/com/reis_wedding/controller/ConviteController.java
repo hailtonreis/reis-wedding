@@ -34,7 +34,10 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/convites")
 @CrossOrigin(
-    origins = "http://localhost:4200",
+    origins = {
+        "http://localhost:4200",
+        "http://localhost:4000"
+    },
     methods = {
         RequestMethod.GET,
         RequestMethod.POST,

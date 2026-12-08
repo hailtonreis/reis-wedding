@@ -1,3 +1,4 @@
+
 package br.com.reis_wedding.security;
 
 import java.util.List;
@@ -155,7 +156,10 @@ public class SecurityConfig {
                 new CorsConfiguration();
 
         configuration.setAllowedOrigins(
-            List.of("http://localhost:4200")
+            List.of(
+                "http://localhost:4200",
+                "http://localhost:4000"
+            )
         );
 
         configuration.setAllowedMethods(
