@@ -1,4 +1,3 @@
-
 package br.com.reis_wedding.security;
 
 import java.util.List;
@@ -109,7 +108,6 @@ public class SecurityConfig {
 
                 // =================================================
                 // CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
-                // NOVA IMPLEMENTAÇÃO
                 // =================================================
 
                 .requestMatchers(
@@ -121,6 +119,28 @@ public class SecurityConfig {
                     HttpMethod.PUT,
                     "/admin/casamento/configuracoes"
                 ).hasRole("CASAMENTO_ADMIN")
+
+                // =================================================
+                // CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
+                // NOVA IMPLEMENTAÇÃO
+                // =================================================
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/admin/casamento/configuracoes/pix"
+                ).hasRole("CASAMENTO_ADMIN")
+
+                .requestMatchers(
+                    HttpMethod.PUT,
+                    "/admin/casamento/configuracoes/pix"
+                ).hasRole("CASAMENTO_ADMIN")
+
+                // Bloqueia outros métodos HTTP na rota Pix.
+
+                .requestMatchers(
+                    "/admin/casamento/configuracoes/pix",
+                    "/admin/casamento/configuracoes/pix/**"
+                ).denyAll()
 
                 // =================================================
                 // DEMAIS ROTAS ADMINISTRATIVAS

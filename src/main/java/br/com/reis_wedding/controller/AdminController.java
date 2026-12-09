@@ -5,6 +5,7 @@ import java.util.Map;
 
 import jakarta.validation.Valid;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.reis_wedding.dto.AtualizacaoCasamentoRequestDTO;
+import br.com.reis_wedding.dto.ConfiguracaoPixRequestDTO;
+import br.com.reis_wedding.dto.ConfiguracaoPixResponseDTO;
 import br.com.reis_wedding.entity.Casamento;
 import br.com.reis_wedding.entity.Usuario;
 import br.com.reis_wedding.repository.UsuarioRepository;
@@ -129,7 +132,6 @@ public class AdminController {
 
     // =========================================================
     // CONSULTAR CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
-    // NOVA IMPLEMENTAÇÃO
     // ACESSO RESTRITO AO CASAMENTO_ADMIN
     // =========================================================
 
@@ -148,7 +150,6 @@ public class AdminController {
 
     // =========================================================
     // ATUALIZAR CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
-    // NOVA IMPLEMENTAÇÃO
     // ACESSO RESTRITO AO CASAMENTO_ADMIN
     // =========================================================
 
@@ -177,6 +178,49 @@ public class AdminController {
         return ResponseEntity.ok(
                 montarRespostaConfiguracoes(casamentoAtualizado)
         );
+    }
+
+    // =========================================================
+    // CONSULTAR CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
+    // NOVA IMPLEMENTAÇÃO
+    // ACESSO RESTRITO AO CASAMENTO_ADMIN
+    // =========================================================
+
+    @GetMapping("/casamento/configuracoes/pix")
+    @PreAuthorize("hasRole('CASAMENTO_ADMIN')")
+    public ResponseEntity<ConfiguracaoPixResponseDTO>
+            consultarConfiguracoesPix() {
+
+        ConfiguracaoPixResponseDTO resposta =
+                casamentoService.consultarConfiguracaoPix();
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(resposta);
+    }
+
+    // =========================================================
+    // ATUALIZAR CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
+    // NOVA IMPLEMENTAÇÃO
+    // ACESSO RESTRITO AO CASAMENTO_ADMIN
+    // =========================================================
+
+    @PutMapping("/casamento/configuracoes/pix")
+    @PreAuthorize("hasRole('CASAMENTO_ADMIN')")
+    public ResponseEntity<ConfiguracaoPixResponseDTO>
+            atualizarConfiguracoesPix(
+                    @Valid @RequestBody
+                    ConfiguracaoPixRequestDTO request) {
+
+        // O casamento é identificado exclusivamente pelo
+        // administrador autenticado no CasamentoService.
+
+        ConfiguracaoPixResponseDTO resposta =
+                casamentoService.atualizarConfiguracaoPix(request);
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(resposta);
     }
 
     // =========================================================

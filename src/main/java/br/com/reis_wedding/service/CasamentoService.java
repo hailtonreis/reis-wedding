@@ -15,11 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.reis_wedding.dto.AdministradorCadastroDTO;
 import br.com.reis_wedding.dto.CadastroCasamentoRequestDTO;
+import br.com.reis_wedding.dto.ConfiguracaoPixRequestDTO;
+import br.com.reis_wedding.dto.ConfiguracaoPixResponseDTO;
 import br.com.reis_wedding.entity.Casamento;
 import br.com.reis_wedding.entity.Usuario;
 import br.com.reis_wedding.exception.RecursoNaoEncontradoException;
 import br.com.reis_wedding.repository.CasamentoRepository;
 import br.com.reis_wedding.repository.UsuarioRepository;
+import br.com.reis_wedding.validation.ConfiguracaoPixValidator;
 
 @Service
 public class CasamentoService {
@@ -27,15 +30,18 @@ public class CasamentoService {
     private final CasamentoRepository casamentoRepository;
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ConfiguracaoPixValidator configuracaoPixValidator;
 
     public CasamentoService(
             CasamentoRepository casamentoRepository,
             UsuarioRepository usuarioRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            ConfiguracaoPixValidator configuracaoPixValidator) {
 
         this.casamentoRepository = casamentoRepository;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.configuracaoPixValidator = configuracaoPixValidator;
     }
 
     // =========================================================
@@ -44,6 +50,21 @@ public class CasamentoService {
 
     @Transactional
     public Casamento salvar(Casamento casamento) {
+
+        if (casamento == null) {
+
+            throw new IllegalArgumentException(
+                    "Os dados do casamento são obrigatórios.");
+        }
+
+        // Impede a sobrescrita de um casamento existente
+        // por meio do endpoint de cadastro.
+
+        if (casamento.getId() != null) {
+
+            throw new IllegalArgumentException(
+                    "Não informe o ID ao cadastrar um casamento.");
+        }
 
         validarDatas(casamento);
 
@@ -155,7 +176,6 @@ public class CasamentoService {
 
     // =========================================================
     // CADASTRAR ADMINISTRADOR EM CASAMENTO EXISTENTE
-    // NOVA IMPLEMENTAÇÃO
     // =========================================================
 
     @Transactional
@@ -252,12 +272,17 @@ public class CasamentoService {
     @Transactional
     public Casamento atualizar(Long id, Casamento dados) {
 
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        Authentication auth = SecurityContextHolder.getContext()
+                .getAuthentication();
+
         if (auth == null || !auth.isAuthenticated()
                 || auth instanceof AnonymousAuthenticationToken
                 || auth.getAuthorities().stream().noneMatch(
-                        a -> "ROLE_MASTER_ADMIN".equals(a.getAuthority()))) {
-            throw new AccessDeniedException("Perfil sem permissão.");
+                        a -> "ROLE_MASTER_ADMIN".equals(
+                                a.getAuthority()))) {
+
+            throw new AccessDeniedException(
+                    "Perfil sem permissão.");
         }
 
         Casamento casamento = buscarPorId(id);
@@ -266,34 +291,150 @@ public class CasamentoService {
     }
 
     // =========================================================
-    // CONFIGURACOES DO CASAMENTO DO ADMINISTRADOR AUTENTICADO
+    // CONFIGURAÇÕES DO CASAMENTO DO ADMINISTRADOR AUTENTICADO
     // =========================================================
 
     @Transactional(readOnly = true)
     public Casamento consultarMeuCasamento() {
+
         return obterCasamentoDoAdministrador();
     }
 
     @Transactional
     public Casamento atualizarMeuCasamento(Casamento dados) {
+
         Casamento casamento = obterCasamentoDoAdministrador();
+
         return aplicarConfiguracoes(casamento, dados);
     }
 
+    // =========================================================
+    // CONSULTAR CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
+    // NOVA IMPLEMENTAÇÃO
+    // =========================================================
+
+    @Transactional(readOnly = true)
+    public ConfiguracaoPixResponseDTO consultarConfiguracaoPix() {
+
+        Casamento casamento = obterCasamentoDoAdministrador();
+
+        return montarRespostaConfiguracaoPix(casamento);
+    }
+
+    // =========================================================
+    // ATUALIZAR CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
+    // NOVA IMPLEMENTAÇÃO
+    // =========================================================
+
+    @Transactional
+    public ConfiguracaoPixResponseDTO atualizarConfiguracaoPix(
+            ConfiguracaoPixRequestDTO request) {
+
+        // Identifica o casamento exclusivamente pelo
+        // administrador autenticado.
+
+        Casamento casamento = obterCasamentoDoAdministrador();
+
+        // Valida os dados recebidos.
+
+        configuracaoPixValidator.validar(request);
+
+        // =====================================================
+        // DESABILITAR PIX
+        // =====================================================
+
+        // Preserva a chave, o tipo de chave, o nome
+        // e a cidade do beneficiário.
+
+        if (!request.pixHabilitado()) {
+
+            casamento.setPixHabilitado(false);
+
+            Casamento casamentoAtualizado =
+                    casamentoRepository.save(casamento);
+
+            return montarRespostaConfiguracaoPix(
+                    casamentoAtualizado);
+        }
+
+        // =====================================================
+        // HABILITAR OU ATUALIZAR CONFIGURAÇÕES PIX
+        // =====================================================
+
+        // Valida e normaliza a chave conforme o tipo selecionado.
+
+        String chaveNormalizada =
+                configuracaoPixValidator.normalizarChave(
+                        request.pixTipoChave(),
+                        request.pixChave());
+
+        // Atualiza exclusivamente os campos relacionados ao Pix.
+
+        casamento.setPixTipoChave(
+                request.pixTipoChave());
+
+        casamento.setPixChave(
+                chaveNormalizada);
+
+        casamento.setPixNomeBeneficiario(
+                request.pixNomeBeneficiario().trim());
+
+        casamento.setPixCidadeBeneficiario(
+                request.pixCidadeBeneficiario().trim());
+
+        casamento.setPixHabilitado(true);
+
+        // Persiste as configurações Pix.
+
+        Casamento casamentoAtualizado =
+                casamentoRepository.save(casamento);
+
+        return montarRespostaConfiguracaoPix(
+                casamentoAtualizado);
+    }
+
+    // =========================================================
+    // MONTAR RESPOSTA DAS CONFIGURAÇÕES PIX
+    // =========================================================
+
+    private ConfiguracaoPixResponseDTO montarRespostaConfiguracaoPix(
+            Casamento casamento) {
+
+        return new ConfiguracaoPixResponseDTO(
+                casamento.getId(),
+                Boolean.TRUE.equals(casamento.getPixHabilitado()),
+                casamento.getPixTipoChave(),
+                casamento.getPixChave(),
+                casamento.getPixNomeBeneficiario(),
+                casamento.getPixCidadeBeneficiario()
+        );
+    }
+
+    // =========================================================
+    // OBTER CASAMENTO DO ADMINISTRADOR AUTENTICADO
+    // =========================================================
+
     private Casamento obterCasamentoDoAdministrador() {
+
         Authentication auth = SecurityContextHolder.getContext()
                 .getAuthentication();
 
         if (auth == null || !auth.isAuthenticated()
                 || auth instanceof AnonymousAuthenticationToken) {
-            throw new AccessDeniedException("Usuário não autenticado.");
+
+            throw new AccessDeniedException(
+                    "Usuário não autenticado.");
         }
 
         boolean administrador = auth.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_CASAMENTO_ADMIN".equals(a.getAuthority()));
+                .anyMatch(a ->
+                        "ROLE_CASAMENTO_ADMIN".equals(
+                                a.getAuthority()));
 
         if (!administrador) {
-            throw new AccessDeniedException("Perfil sem permissão.");
+
+            throw new AccessDeniedException(
+                    "Perfil sem permissão.");
         }
 
         Usuario usuario = usuarioRepository.findByEmail(auth.getName())
@@ -302,29 +443,50 @@ public class CasamentoService {
 
         if (usuario.getCasamento() == null
                 || usuario.getCasamento().getId() == null) {
+
             throw new AccessDeniedException(
                     "Administrador sem casamento vinculado.");
         }
 
-        return casamentoRepository.findById(usuario.getCasamento().getId())
+        return casamentoRepository
+                .findById(usuario.getCasamento().getId())
                 .orElseThrow(() -> new AccessDeniedException(
                         "Casamento indisponível ou sem permissão."));
     }
 
-    private Casamento aplicarConfiguracoes(Casamento casamento, Casamento dados) {
+    // =========================================================
+    // APLICAR CONFIGURAÇÕES GERAIS DO CASAMENTO
+    // =========================================================
+
+    private Casamento aplicarConfiguracoes(
+            Casamento casamento,
+            Casamento dados) {
+
         if (dados == null) {
+
             throw new IllegalArgumentException(
                     "Os dados do casamento são obrigatórios.");
         }
 
-        String nomeNoivo = validarNome(dados.getNomeNoivo(), "noivo");
-        String nomeNoiva = validarNome(dados.getNomeNoiva(), "noiva");
+        String nomeNoivo =
+                validarNome(dados.getNomeNoivo(), "noivo");
+
+        String nomeNoiva =
+                validarNome(dados.getNomeNoiva(), "noiva");
+
         validarDatas(dados);
 
+        // Atualiza exclusivamente as configurações gerais.
+        // Os dados Pix permanecem preservados.
+
         casamento.setNomeNoivo(nomeNoivo);
+
         casamento.setNomeNoiva(nomeNoiva);
+
         casamento.setDataEvento(dados.getDataEvento());
-        casamento.setDataLimiteRsvp(dados.getDataLimiteRsvp());
+
+        casamento.setDataLimiteRsvp(
+                dados.getDataLimiteRsvp());
 
         return casamentoRepository.save(casamento);
     }
@@ -336,11 +498,13 @@ public class CasamentoService {
     private void validarDatas(Casamento casamento) {
 
         if (casamento.getDataEvento() == null) {
+
             throw new IllegalArgumentException(
                     "A data do casamento é obrigatória.");
         }
 
         if (casamento.getDataLimiteRsvp() == null) {
+
             throw new IllegalArgumentException(
                     "A data-limite do RSVP é obrigatória.");
         }
@@ -361,6 +525,7 @@ public class CasamentoService {
     private String validarNome(String nome, String campo) {
 
         if (nome == null || nome.isBlank()) {
+
             throw new IllegalArgumentException(
                     "O nome do " + campo + " é obrigatório.");
         }
@@ -411,4 +576,7 @@ public class CasamentoService {
     }
 }
 
-// FIM DO ARQUIVO - CASAMENTOSERVICE.JAVA - REIS WEDDING
+// =============================================================
+// FIM DO ARQUIVO
+// CASAMENTOSERVICE.JAVA - REIS WEDDING
+// =============================================================
