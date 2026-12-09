@@ -77,6 +77,23 @@ public class SecurityConfig {
                 ).permitAll()
 
                 // =================================================
+                // PRESENTES - ENDPOINTS PÚBLICOS PIX
+                // =================================================
+
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/presentes/demo/pix",
+                    "/presentes/convite/pix"
+                ).permitAll()
+
+                // Bloqueia demais rotas e métodos de presentes.
+
+                .requestMatchers(
+                    "/presentes",
+                    "/presentes/**"
+                ).denyAll()
+
+                // =================================================
                 // CONVITES - ENDPOINTS ADMINISTRATIVOS
                 // =================================================
 
@@ -122,7 +139,6 @@ public class SecurityConfig {
 
                 // =================================================
                 // CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
-                // NOVA IMPLEMENTAÇÃO
                 // =================================================
 
                 .requestMatchers(
