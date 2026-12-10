@@ -30,7 +30,7 @@ public class PresentePixService {
             new BigDecimal("1.00");
 
     private static final BigDecimal VALOR_MAXIMO =
-            new BigDecimal("9999999999.99");
+            new BigDecimal("100000.00");
 
     private final CasamentoRepository casamentoRepository;
     private final ConviteRepository conviteRepository;
@@ -214,7 +214,8 @@ public class PresentePixService {
         if (valorLivre.compareTo(VALOR_MAXIMO) > 0) {
 
             throw new IllegalArgumentException(
-                    "O valor informado excede o limite permitido.");
+                    "O valor máximo permitido para o presente "
+                    + "é de R$ 100.000,00.");
         }
 
         try {
