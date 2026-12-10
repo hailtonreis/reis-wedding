@@ -1,7 +1,9 @@
+
 package br.com.reis_wedding.security;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +26,9 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Value("${springdoc.swagger-ui.enabled:false}")
+    private boolean swaggerEnabled;
 
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter) {
@@ -50,128 +55,155 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
 
-            .authorizeHttpRequests(auth -> auth
-
-                // Login público.
-                .requestMatchers("/auth/login")
-                    .permitAll()
-
-                // RSVP público.
-                .requestMatchers("/wedding/rsvp/**")
-                    .permitAll()
+            .authorizeHttpRequests(auth -> {
 
                 // =================================================
-                // CONVITES - ENDPOINTS PÚBLICOS POR TOKEN
+                // SWAGGER - HABILITAÇÃO CONTROLADA POR CONFIGURAÇÃO
                 // =================================================
 
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/convites/token/*",
-                    "/convites/token/*/metadados"
-                ).permitAll()
+                if (swaggerEnabled) {
 
-                .requestMatchers(
-                    HttpMethod.PUT,
-                    "/convites/token/*/confirmar",
-                    "/convites/token/*/recusar"
-                ).permitAll()
+                    auth.requestMatchers(
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/v3/api-docs",
+                        "/v3/api-docs/**"
+                    ).permitAll();
+                }
 
-                // =================================================
-                // PRESENTES - ENDPOINTS PÚBLICOS PIX
-                // =================================================
+                auth
 
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/presentes/demo/pix",
-                    "/presentes/convite/pix"
-                ).permitAll()
+                    // =============================================
+                    // LOGIN PÚBLICO
+                    // =============================================
 
-                // Bloqueia demais rotas e métodos de presentes.
+                    .requestMatchers("/auth/login")
+                        .permitAll()
 
-                .requestMatchers(
-                    "/presentes",
-                    "/presentes/**"
-                ).denyAll()
+                    // =============================================
+                    // RSVP PÚBLICO
+                    // =============================================
 
-                // =================================================
-                // CONVITES - ENDPOINTS ADMINISTRATIVOS
-                // =================================================
+                    .requestMatchers("/wedding/rsvp/**")
+                        .permitAll()
 
-                .requestMatchers(
-                    "/convites",
-                    "/convites/**"
-                ).hasAnyRole(
-                    "MASTER_ADMIN",
-                    "CASAMENTO_ADMIN"
-                )
+                    // =============================================
+                    // CONVITES - ENDPOINTS PÚBLICOS POR TOKEN
+                    // =============================================
 
-                // =================================================
-                // GERENCIAMENTO GLOBAL DOS CASAMENTOS
-                // =================================================
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/convites/token/*",
+                        "/convites/token/*/metadados"
+                    ).permitAll()
 
-                .requestMatchers(
-                    "/casamentos",
-                    "/casamentos/**"
-                ).hasRole("MASTER_ADMIN")
+                    .requestMatchers(
+                        HttpMethod.PUT,
+                        "/convites/token/*/confirmar",
+                        "/convites/token/*/recusar"
+                    ).permitAll()
 
-                // =================================================
-                // CONSULTA DO PRÓPRIO CASAMENTO
-                // =================================================
+                    // =============================================
+                    // PRESENTES - ENDPOINTS PÚBLICOS PIX
+                    // =============================================
 
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/admin/casamento"
-                ).hasRole("CASAMENTO_ADMIN")
+                    .requestMatchers(
+                        HttpMethod.POST,
+                        "/presentes/demo/pix",
+                        "/presentes/convite/pix"
+                    ).permitAll()
 
-                // =================================================
-                // CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
-                // =================================================
+                    // Bloqueia demais rotas e métodos de presentes.
 
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/admin/casamento/configuracoes"
-                ).hasRole("CASAMENTO_ADMIN")
+                    .requestMatchers(
+                        "/presentes",
+                        "/presentes/**"
+                    ).denyAll()
 
-                .requestMatchers(
-                    HttpMethod.PUT,
-                    "/admin/casamento/configuracoes"
-                ).hasRole("CASAMENTO_ADMIN")
+                    // =============================================
+                    // CONVITES - ENDPOINTS ADMINISTRATIVOS
+                    // =============================================
 
-                // =================================================
-                // CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
-                // =================================================
-
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/admin/casamento/configuracoes/pix"
-                ).hasRole("CASAMENTO_ADMIN")
-
-                .requestMatchers(
-                    HttpMethod.PUT,
-                    "/admin/casamento/configuracoes/pix"
-                ).hasRole("CASAMENTO_ADMIN")
-
-                // Bloqueia outros métodos HTTP na rota Pix.
-
-                .requestMatchers(
-                    "/admin/casamento/configuracoes/pix",
-                    "/admin/casamento/configuracoes/pix/**"
-                ).denyAll()
-
-                // =================================================
-                // DEMAIS ROTAS ADMINISTRATIVAS
-                // =================================================
-
-                .requestMatchers("/admin/**")
-                    .hasAnyRole(
+                    .requestMatchers(
+                        "/convites",
+                        "/convites/**"
+                    ).hasAnyRole(
                         "MASTER_ADMIN",
                         "CASAMENTO_ADMIN"
                     )
 
-                // Temporário: preservar demais endpoints.
-                // Revisar antes da produção.
-                .anyRequest().permitAll()
-            )
+                    // =============================================
+                    // GERENCIAMENTO GLOBAL DOS CASAMENTOS
+                    // =============================================
+
+                    .requestMatchers(
+                        "/casamentos",
+                        "/casamentos/**"
+                    ).hasRole("MASTER_ADMIN")
+
+                    // =============================================
+                    // CONSULTA DO PRÓPRIO CASAMENTO
+                    // =============================================
+
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/admin/casamento"
+                    ).hasRole("CASAMENTO_ADMIN")
+
+                    // =============================================
+                    // CONFIGURAÇÕES DO PRÓPRIO CASAMENTO
+                    // =============================================
+
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/admin/casamento/configuracoes"
+                    ).hasRole("CASAMENTO_ADMIN")
+
+                    .requestMatchers(
+                        HttpMethod.PUT,
+                        "/admin/casamento/configuracoes"
+                    ).hasRole("CASAMENTO_ADMIN")
+
+                    // =============================================
+                    // CONFIGURAÇÕES PIX DO PRÓPRIO CASAMENTO
+                    // =============================================
+
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/admin/casamento/configuracoes/pix"
+                    ).hasRole("CASAMENTO_ADMIN")
+
+                    .requestMatchers(
+                        HttpMethod.PUT,
+                        "/admin/casamento/configuracoes/pix"
+                    ).hasRole("CASAMENTO_ADMIN")
+
+                    // Bloqueia outros métodos HTTP na rota Pix.
+
+                    .requestMatchers(
+                        "/admin/casamento/configuracoes/pix",
+                        "/admin/casamento/configuracoes/pix/**"
+                    ).denyAll()
+
+                    // =============================================
+                    // DEMAIS ROTAS ADMINISTRATIVAS
+                    // =============================================
+
+                    .requestMatchers("/admin/**")
+                        .hasAnyRole(
+                            "MASTER_ADMIN",
+                            "CASAMENTO_ADMIN"
+                        )
+
+                    // =============================================
+                    // POLÍTICA DE SEGURANÇA POR PADRÃO
+                    // =============================================
+
+                    // Bloqueia endpoints sem autorização explícita.
+                    // Inclui as antigas rotas de acompanhantes.
+
+                    .anyRequest().denyAll();
+            })
 
             .addFilterBefore(
                 jwtAuthenticationFilter,
