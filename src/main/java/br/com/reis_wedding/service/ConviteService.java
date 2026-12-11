@@ -310,6 +310,24 @@ public class ConviteService {
         return converterParaDTO(conviteRepository.save(convite));
     }
     // =========================================================
+    // EXCLUIR CONVITE DEFINITIVAMENTE (ADMINISTRATIVO)
+    // =========================================================
+    @Transactional
+    public void excluir(Long conviteId) {
+        validarAcessoConvite(conviteId);
+
+        Convite convite = conviteRepository.findById(conviteId)
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Convite indisponível ou sem permissão."));
+
+        acompanhanteRepository.deleteByConviteId(conviteId);
+        acompanhanteRepository.flush();
+
+        conviteRepository.delete(convite);
+        conviteRepository.flush();
+    }
+
+    // =========================================================
     // ALTERAR LIMITE DE ACOMPANHANTES
     // =========================================================
     @Transactional

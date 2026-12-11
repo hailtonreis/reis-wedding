@@ -1,4 +1,3 @@
-
 package br.com.reis_wedding.controller;
 
 import java.util.List;
@@ -6,6 +5,7 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -42,6 +42,7 @@ import jakarta.validation.Valid;
         RequestMethod.GET,
         RequestMethod.POST,
         RequestMethod.PUT,
+        RequestMethod.DELETE,
         RequestMethod.OPTIONS
     }
 )
@@ -204,6 +205,19 @@ public class ConviteController {
         return ResponseEntity.ok(
                 conviteService.atualizar(conviteId, request)
         );
+    }
+
+    // =========================================================
+    // EXCLUIR CONVITE DEFINITIVAMENTE - ADMINISTRATIVO
+    // =========================================================
+
+    @DeleteMapping("/{conviteId}")
+    public ResponseEntity<Void> excluir(
+            @PathVariable Long conviteId) {
+
+        conviteService.excluir(conviteId);
+
+        return ResponseEntity.noContent().build();
     }
 
     // =========================================================
