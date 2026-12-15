@@ -4,7 +4,6 @@ import java.io.IOException;
 
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -51,29 +50,27 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = authorizationHeader.substring(7);
 
-        String email;
+        // =====================================================
+        // VERIFICAR AUTENTICACAO EXISTENTE
+        // =====================================================
 
-        try {
-
-            email = jwtService.extrairEmail(token);
-
-        } catch (Exception e) {
-
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        if (email != null
-                && SecurityContextHolder.getContext()
-                        .getAuthentication() == null) {
+        if (SecurityContextHolder.getContext()
+                .getAuthentication() == null) {
 
             try {
 
-                UserDetails usuario =
-                        usuarioDetailsService.loadUserByUsername(email);
+                // Extrai o ID apos validar a assinatura do JWT.
+                Long usuarioId =
+                        jwtService.extrairUsuarioId(token);
 
-                // Verifica a situacao atual do usuario,
-                // inclusive se o casamento permanece ativo.
+                // Carrega a situacao atual do usuario no banco.
+                UsuarioPrincipal usuario =
+                        usuarioDetailsService
+                                .carregarUsuarioPorId(usuarioId);
+
+                // =============================================
+                // VERIFICAR STATUS DO USUARIO
+                // =============================================
 
                 boolean usuarioHabilitado =
                         usuario.isEnabled()
@@ -81,10 +78,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         && usuario.isAccountNonExpired()
                         && usuario.isCredentialsNonExpired();
 
+                // =============================================
+                // VALIDAR IDENTIDADE E VERSAO DO JWT
+                // =============================================
+
                 if (usuarioHabilitado
-                        && jwtService.validarToken(
-                                token,
-                                usuario.getUsername())) {
+                        && jwtService.validarToken(token, usuario)) {
+
+                    // Remove a senha do principal autenticado.
+                    usuario.eraseCredentials();
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
@@ -113,5 +115,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     // =========================================================
     // FIM DO ARQUIVO JWTAUTHENTICATIONFILTER.JAVA
+    // REIS WEDDING
     // =========================================================
 }

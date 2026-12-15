@@ -21,6 +21,12 @@ public class JwtService {
     // Validade do token: 2 horas
     private static final long EXPIRACAO = 1000L * 60 * 60 * 2;
 
+    private static final String CLAIM_VERSAO = "ver";
+
+    // =========================================================
+    // CONSTRUTOR
+    // =========================================================
+
     public JwtService(
             @Value("${jwt.secret}") String segredo) {
 
@@ -29,8 +35,23 @@ public class JwtService {
         );
     }
 
-    // Gera um JWT para o administrador autenticado
-    public String gerarToken(String email) {
+    // =========================================================
+    // GERAR TOKEN JWT
+    // =========================================================
+
+    public String gerarToken(UsuarioPrincipal usuario) {
+
+        if (usuario == null
+                || usuario.getUsuarioId() == null
+                || usuario.getUsuarioId() <= 0
+                || usuario.getTokenVersion() == null
+                || usuario.getTokenVersion() < 0
+                || !usuario.isEnabled()) {
+
+            throw new IllegalArgumentException(
+                    "Usuário inválido para geração do token."
+            );
+        }
 
         Date agora = new Date();
 
@@ -39,14 +60,18 @@ public class JwtService {
         );
 
         return Jwts.builder()
-                .subject(email)
+                .subject(usuario.getUsuarioId().toString())
+                .claim(CLAIM_VERSAO, usuario.getTokenVersion())
                 .issuedAt(agora)
                 .expiration(expiracao)
                 .signWith(chaveSecreta)
                 .compact();
     }
 
-    // Extrai as informações do token após validar sua assinatura
+    // =========================================================
+    // EXTRAIR CLAIMS E VALIDAR ASSINATURA
+    // =========================================================
+
     private Claims extrairClaims(String token) {
 
         return Jwts.parser()
@@ -56,25 +81,61 @@ public class JwtService {
                 .getPayload();
     }
 
-    // Extrai o e-mail do administrador
-    public String extrairEmail(String token) {
+    // =========================================================
+    // EXTRAIR ID DO USUARIO
+    // =========================================================
 
-        return extrairClaims(token).getSubject();
+    public Long extrairUsuarioId(String token) {
+
+        Claims claims = extrairClaims(token);
+
+        Long usuarioId = Long.valueOf(claims.getSubject());
+
+        if (usuarioId <= 0) {
+
+            throw new IllegalArgumentException(
+                    "Identificação inválida no token."
+            );
+        }
+
+        return usuarioId;
     }
 
-    // Verifica assinatura, expiração e identificação do usuário
-    public boolean validarToken(String token, String email) {
+    // =========================================================
+    // VALIDAR TOKEN JWT
+    // =========================================================
+
+    public boolean validarToken(
+            String token,
+            UsuarioPrincipal usuario) {
+
+        if (usuario == null
+                || usuario.getUsuarioId() == null
+                || usuario.getTokenVersion() == null
+                || !usuario.isEnabled()) {
+
+            return false;
+        }
 
         try {
 
             Claims claims = extrairClaims(token);
 
-            String emailToken = claims.getSubject();
+            Long usuarioIdToken =
+                    Long.valueOf(claims.getSubject());
 
-            return email != null
-                    && email.equals(emailToken)
-                    && claims.getExpiration() != null
-                    && claims.getExpiration().after(new Date());
+            Long versaoToken =
+                    claims.get(CLAIM_VERSAO, Long.class);
+
+            Date expiracao = claims.getExpiration();
+
+            return usuarioIdToken > 0
+                    && usuario.getUsuarioId().equals(usuarioIdToken)
+                    && versaoToken != null
+                    && versaoToken >= 0
+                    && usuario.getTokenVersion().equals(versaoToken)
+                    && expiracao != null
+                    && expiracao.after(new Date());
 
         } catch (JwtException | IllegalArgumentException e) {
 
@@ -83,4 +144,7 @@ public class JwtService {
     }
 }
 
-// FIM DO ARQUIVO
+// =============================================================
+// FIM DO ARQUIVO JWTSERVICE.JAVA
+// REIS WEDDING
+// =============================================================

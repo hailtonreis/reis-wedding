@@ -1,6 +1,8 @@
 package br.com.reis_wedding.security;
 
-import org.springframework.security.core.userdetails.User;
+import java.util.List;
+
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -21,7 +23,7 @@ public class UsuarioDetailsService implements UserDetailsService {
     }
 
     // =========================================================
-    // CARREGAR USUARIO PARA AUTENTICACAO
+    // CARREGAR USUARIO PELO EMAIL PARA AUTENTICACAO
     // =========================================================
 
     @Override
@@ -33,6 +35,31 @@ public class UsuarioDetailsService implements UserDetailsService {
                 .orElseThrow(() -> new UsernameNotFoundException(
                         "Usuário não encontrado."
                 ));
+
+        return montarUsuarioPrincipal(usuario);
+    }
+
+    // =========================================================
+    // CARREGAR USUARIO PELO ID PARA VALIDACAO JWT
+    // =========================================================
+
+    @Transactional(readOnly = true)
+    public UsuarioPrincipal carregarUsuarioPorId(Long usuarioId)
+            throws UsernameNotFoundException {
+
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new UsernameNotFoundException(
+                        "Usuário não encontrado."
+                ));
+
+        return montarUsuarioPrincipal(usuario);
+    }
+
+    // =========================================================
+    // MONTAR USUARIO PRINCIPAL
+    // =========================================================
+
+    private UsuarioPrincipal montarUsuarioPrincipal(Usuario usuario) {
 
         String role = usuario.getRole();
 
@@ -50,12 +77,14 @@ public class UsuarioDetailsService implements UserDetailsService {
 
         boolean habilitado = verificarAcesso(usuario, role);
 
-        return User.builder()
-                .username(usuario.getEmail())
-                .password(usuario.getSenha())
-                .authorities(role)
-                .disabled(!habilitado)
-                .build();
+        return new UsuarioPrincipal(
+                usuario.getId(),
+                usuario.getTokenVersion(),
+                usuario.getEmail(),
+                usuario.getSenha(),
+                habilitado,
+                List.of(new SimpleGrantedAuthority(role))
+        );
     }
 
     // =========================================================
@@ -71,8 +100,13 @@ public class UsuarioDetailsService implements UserDetailsService {
             return true;
         }
 
-        // CASAMENTO_ADMIN depende de um casamento ativo.
+        // CASAMENTO_ADMIN depende do seu status individual
+        // e da situacao do casamento vinculado.
         if ("ROLE_CASAMENTO_ADMIN".equals(role)) {
+
+            if (!Boolean.TRUE.equals(usuario.getAtivo())) {
+                return false;
+            }
 
             Casamento casamento = usuario.getCasamento();
 
@@ -86,5 +120,6 @@ public class UsuarioDetailsService implements UserDetailsService {
 
     // =========================================================
     // FIM DO ARQUIVO USUARIODETAILSSERVICE.JAVA
+    // REIS WEDDING
     // =========================================================
 }

@@ -1,4 +1,3 @@
-
 package br.com.reis_wedding.entity;
 
 import jakarta.persistence.Column;
@@ -30,6 +29,24 @@ public class Usuario {
 
     @Column(nullable = false, length = 30)
     private String role;
+
+    // =========================================================
+    // STATUS DO USUARIO
+    // =========================================================
+
+    @Column(nullable = false, columnDefinition = "boolean default true")
+    private Boolean ativo = true;
+
+    // =========================================================
+    // CONTROLE DE VERSAO DO TOKEN JWT
+    // =========================================================
+
+    @Column(
+        name = "token_version",
+        nullable = false,
+        columnDefinition = "bigint default 0"
+    )
+    private Long tokenVersion = 0L;
 
     // =========================================================
     // RELACIONAMENTO COM CASAMENTO
@@ -90,6 +107,22 @@ public class Usuario {
         this.role = role;
     }
 
+    public Boolean getAtivo() {
+        return ativo;
+    }
+
+    public void setAtivo(Boolean ativo) {
+        this.ativo = ativo;
+    }
+
+    public Long getTokenVersion() {
+        return tokenVersion;
+    }
+
+    public void setTokenVersion(Long tokenVersion) {
+        this.tokenVersion = tokenVersion;
+    }
+
     public Casamento getCasamento() {
         return casamento;
     }
@@ -97,6 +130,17 @@ public class Usuario {
     public void setCasamento(Casamento casamento) {
         this.casamento = casamento;
     }
+
+    // =========================================================
+    // INVALIDACAO DOS TOKENS JWT
+    // =========================================================
+
+    public void incrementarTokenVersion() {
+        this.tokenVersion++;
+    }
 }
 
-// FIM DO ARQUIVO
+// =============================================================
+// FIM DO ARQUIVO USUARIO.JAVA
+// REIS WEDDING
+// =============================================================

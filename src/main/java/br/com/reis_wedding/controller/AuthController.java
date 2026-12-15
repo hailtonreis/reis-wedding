@@ -1,4 +1,3 @@
-
 package br.com.reis_wedding.controller;
 
 import org.springframework.http.ResponseEntity;
@@ -15,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import br.com.reis_wedding.dto.LoginRequest;
 import br.com.reis_wedding.dto.LoginResponse;
 import br.com.reis_wedding.security.JwtService;
+import br.com.reis_wedding.security.UsuarioPrincipal;
 
 @RestController
 @RequestMapping("/auth")
@@ -73,12 +73,22 @@ public class AuthController {
             }
 
             // =================================================
-            // GERAR TOKEN JWT
+            // OBTER USUARIO PRINCIPAL AUTENTICADO
             // =================================================
 
-            String token = jwtService.gerarToken(
-                    authentication.getName()
-            );
+            if (!(authentication.getPrincipal()
+                    instanceof UsuarioPrincipal usuario)) {
+
+                return ResponseEntity
+                        .status(401)
+                        .body("Não foi possível autenticar o usuário.");
+            }
+
+            // =================================================
+            // GERAR TOKEN JWT COM ID E VERSAO
+            // =================================================
+
+            String token = jwtService.gerarToken(usuario);
 
             // Retorna o token e o perfil autenticado.
             return ResponseEntity.ok(
@@ -112,6 +122,7 @@ public class AuthController {
     }
 }
 
-// ===========================================================
+// =============================================================
 // FIM DO ARQUIVO AUTHCONTROLLER.JAVA
-// ===========================================================
+// REIS WEDDING
+// =============================================================
