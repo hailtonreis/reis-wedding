@@ -1,9 +1,12 @@
+
 package br.com.reis_wedding.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,6 +31,10 @@ public class AuthController {
         this.jwtService = jwtService;
     }
 
+    // =========================================================
+    // AUTENTICAR ADMINISTRADOR
+    // =========================================================
+
     @PostMapping("/login")
     public ResponseEntity<?> login(
             @RequestBody LoginRequest request) {
@@ -35,21 +42,47 @@ public class AuthController {
         try {
 
             // Autentica o administrador com e-mail e senha.
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            request.getEmail(),
-                            request.getSenha()
-                    )
-            );
+            Authentication authentication =
+                    authenticationManager.authenticate(
+                            new UsernamePasswordAuthenticationToken(
+                                    request.getEmail(),
+                                    request.getSenha()
+                            )
+                    );
 
-            // Gera o JWT somente após a autenticação.
+            // =================================================
+            // IDENTIFICAR PERFIL ADMINISTRATIVO
+            // =================================================
+
+            String role;
+
+            if (possuiPerfil(authentication, "MASTER_ADMIN")) {
+
+                role = "MASTER_ADMIN";
+
+            } else if (possuiPerfil(
+                    authentication, "CASAMENTO_ADMIN")) {
+
+                role = "CASAMENTO_ADMIN";
+
+            } else {
+
+                return ResponseEntity
+                        .status(403)
+                        .body("Perfil administrativo não autorizado.");
+            }
+
+            // =================================================
+            // GERAR TOKEN JWT
+            // =================================================
+
             String token = jwtService.gerarToken(
-                    request.getEmail()
+                    authentication.getName()
             );
 
-            // Retorna o token para o cliente.
+            // Retorna o token e o perfil autenticado.
             return ResponseEntity.ok(
-                    new LoginResponse(token)
+                    new LoginResponse(token, role)
             );
 
         } catch (AuthenticationException e) {
@@ -60,6 +93,25 @@ public class AuthController {
                     .body("Credenciais inválidas.");
         }
     }
+
+    // =========================================================
+    // VERIFICAR PERFIL DO ADMINISTRADOR
+    // =========================================================
+
+    private boolean possuiPerfil(
+            Authentication authentication,
+            String perfil) {
+
+        return authentication.getAuthorities()
+                .stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(authority ->
+                        perfil.equals(authority)
+                        || ("ROLE_" + perfil).equals(authority)
+                );
+    }
 }
 
-// FIM DO ARQUIVO
+// ===========================================================
+// FIM DO ARQUIVO AUTHCONTROLLER.JAVA
+// ===========================================================
