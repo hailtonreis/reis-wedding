@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.reis_wedding.dto.AdministradorCadastroDTO;
+import br.com.reis_wedding.dto.AtualizacaoStatusCasamentoRequestDTO;
 import br.com.reis_wedding.dto.CadastroCasamentoRequestDTO;
 import br.com.reis_wedding.entity.Casamento;
 import br.com.reis_wedding.entity.Usuario;
@@ -131,6 +133,19 @@ public class CasamentoController {
         return ResponseEntity.ok(
                 casamentoService.atualizar(id, dados)
         );
+    }
+    // =========================================================
+    // ALTERAR STATUS DO CASAMENTO
+    // =========================================================
+
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('MASTER_ADMIN')")
+    public ResponseEntity<Casamento> atualizarStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody AtualizacaoStatusCasamentoRequestDTO request) {
+
+        return ResponseEntity.ok(
+                casamentoService.atualizarStatus(id, request));
     }
 }
 

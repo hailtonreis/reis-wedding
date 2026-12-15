@@ -28,6 +28,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.usuarioDetailsService = usuarioDetailsService;
     }
 
+    // =========================================================
+    // VALIDAR AUTENTICACAO JWT
+    // =========================================================
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -50,8 +54,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String email;
 
         try {
+
             email = jwtService.extrairEmail(token);
+
         } catch (Exception e) {
+
             filterChain.doFilter(request, response);
             return;
         }
@@ -61,12 +68,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .getAuthentication() == null) {
 
             try {
+
                 UserDetails usuario =
                         usuarioDetailsService.loadUserByUsername(email);
 
-                if (jwtService.validarToken(
-                        token,
-                        usuario.getUsername())) {
+                // Verifica a situacao atual do usuario,
+                // inclusive se o casamento permanece ativo.
+
+                boolean usuarioHabilitado =
+                        usuario.isEnabled()
+                        && usuario.isAccountNonLocked()
+                        && usuario.isAccountNonExpired()
+                        && usuario.isCredentialsNonExpired();
+
+                if (usuarioHabilitado
+                        && jwtService.validarToken(
+                                token,
+                                usuario.getUsername())) {
 
                     UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
@@ -85,12 +103,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
 
             } catch (Exception e) {
+
                 SecurityContextHolder.clearContext();
             }
         }
 
         filterChain.doFilter(request, response);
     }
-}
 
-// FIM DO ARQUIVO
+    // =========================================================
+    // FIM DO ARQUIVO JWTAUTHENTICATIONFILTER.JAVA
+    // =========================================================
+}

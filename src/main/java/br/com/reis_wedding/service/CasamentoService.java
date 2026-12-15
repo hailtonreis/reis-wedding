@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.reis_wedding.dto.AdministradorCadastroDTO;
+import br.com.reis_wedding.dto.AtualizacaoStatusCasamentoRequestDTO;
 import br.com.reis_wedding.dto.CadastroCasamentoRequestDTO;
 import br.com.reis_wedding.dto.ConfiguracaoPixRequestDTO;
 import br.com.reis_wedding.dto.ConfiguracaoPixResponseDTO;
@@ -66,9 +68,16 @@ public class CasamentoService {
                     "Não informe o ID ao cadastrar um casamento.");
         }
 
-        validarDatas(casamento);
+        Casamento novo = new Casamento();
+        novo.setNomeNoivo(validarNome(casamento.getNomeNoivo(), "noivo"));
+        novo.setNomeNoiva(validarNome(casamento.getNomeNoiva(), "noiva"));
+        novo.setDataEvento(casamento.getDataEvento());
+        novo.setDataLimiteRsvp(casamento.getDataLimiteRsvp());
+        novo.setAtivo(true);
 
-        return casamentoRepository.save(casamento);
+        validarDatas(novo);
+
+        return casamentoRepository.save(novo);
     }
 
     // =========================================================
@@ -288,6 +297,28 @@ public class CasamentoService {
         Casamento casamento = buscarPorId(id);
 
         return aplicarConfiguracoes(casamento, dados);
+    }
+
+    // =========================================================
+    // ALTERAR STATUS DO CASAMENTO
+    // =========================================================
+
+    @Transactional
+    @PreAuthorize("hasRole('MASTER_ADMIN')")
+    public Casamento atualizarStatus(
+            Long id, AtualizacaoStatusCasamentoRequestDTO request) {
+
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("O ID do casamento é inválido.");
+        }
+
+        if (request == null || request.ativo() == null) {
+            throw new IllegalArgumentException("Informe o status do casamento.");
+        }
+
+        Casamento casamento = buscarPorId(id);
+        casamento.setAtivo(request.ativo());
+        return casamentoRepository.save(casamento);
     }
 
     // =========================================================

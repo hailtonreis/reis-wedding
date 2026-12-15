@@ -159,10 +159,7 @@ public class ConviteService {
             String token,
             ConfirmacaoPresencaRequestDTO request) {
         // Busca o convite pelo token
-        Convite convite = conviteRepository.findByToken(token)
-                .orElseThrow(() ->
-                        new RecursoNaoEncontradoException(
-                                "Convite não encontrado"));
+        Convite convite = buscarConvitePublico(token);
         // Verifica a data-limite do RSVP
         validarPrazoRsvp(convite);
         // Valida a requisição
@@ -220,10 +217,7 @@ public class ConviteService {
     // =========================================================
     @Transactional
     public ConviteResponseDTO recusarPresencaPorToken(String token) {
-        Convite convite = conviteRepository.findByToken(token)
-                .orElseThrow(() ->
-                        new RecursoNaoEncontradoException(
-                                "Convite não encontrado"));
+        Convite convite = buscarConvitePublico(token);
         // Verifica a data-limite do RSVP
         validarPrazoRsvp(convite);
 
@@ -243,10 +237,7 @@ public class ConviteService {
     // =========================================================
     @Transactional(readOnly = true)
     public ConviteResponseDTO buscarPorToken(String token) {
-        Convite convite = conviteRepository.findByToken(token)
-                .orElseThrow(() ->
-                        new RecursoNaoEncontradoException(
-                                "Convite não encontrado"));
+        Convite convite = buscarConvitePublico(token);
         return converterParaDTO(convite);
     }
     // =========================================================
@@ -257,10 +248,7 @@ public class ConviteService {
     public ConviteMetadadosResponseDTO buscarMetadadosPorToken(
             String token) {
 
-        Convite convite = conviteRepository.findByToken(token)
-                .orElseThrow(() ->
-                        new RecursoNaoEncontradoException(
-                                "Convite não encontrado"));
+        Convite convite = buscarConvitePublico(token);
 
         return new ConviteMetadadosResponseDTO(
                 convite.getCasamento().getId(),
@@ -470,6 +458,7 @@ public class ConviteService {
     // VALIDAR DATA-LIMITE DO RSVP
     // =========================================================
     private void validarPrazoRsvp(Convite convite) {
+        validarCasamentoAtivo(convite);
         LocalDate dataLimite =
                 convite.getCasamento().getDataLimiteRsvp();
         if (dataLimite == null) {
@@ -563,5 +552,24 @@ public class ConviteService {
                 .orElseThrow(() -> new AccessDeniedException("Convite indisponível ou sem permissão."));
         validarAcessoCasamento(convite.getCasamento().getId());
     }
+    // =========================================================
+    // VALIDAR DISPONIBILIDADE DO CONVITE PUBLICO
+    // =========================================================
+    private Convite buscarConvitePublico(String token) {
+        Convite convite = conviteRepository.findByToken(token)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Convite não encontrado"));
+        validarCasamentoAtivo(convite);
+        return convite;
+    }
+
+    private void validarCasamentoAtivo(Convite convite) {
+        if (convite.getCasamento() == null
+                || !Boolean.TRUE.equals(convite.getCasamento().getAtivo())) {
+            throw new IllegalStateException(
+                    "Este casamento está indisponível.");
+        }
+    }
+
     // FIM DO ARQUIVO
 }
