@@ -25,6 +25,8 @@ import br.com.reis_wedding.exception.RecursoNaoEncontradoException;
 import br.com.reis_wedding.repository.CasamentoRepository;
 import br.com.reis_wedding.repository.UsuarioRepository;
 import br.com.reis_wedding.validation.ConfiguracaoPixValidator;
+import org.springframework.dao.DataIntegrityViolationException;
+import br.com.reis_wedding.dto.CasamentoPublicoResponseDTO;
 
 @Service
 public class CasamentoService {
@@ -69,6 +71,7 @@ public class CasamentoService {
         }
 
         Casamento novo = new Casamento();
+        novo.setSlug(validarSlugDisponivel(casamento.getSlug()));
         novo.setNomeNoivo(validarNome(casamento.getNomeNoivo(), "noivo"));
         novo.setNomeNoiva(validarNome(casamento.getNomeNoiva(), "noiva"));
         novo.setDataEvento(casamento.getDataEvento());
@@ -77,7 +80,7 @@ public class CasamentoService {
 
         validarDatas(novo);
 
-        return casamentoRepository.save(novo);
+        return salvarNovoCasamento(novo);
     }
 
     // =========================================================
@@ -94,6 +97,7 @@ public class CasamentoService {
         }
 
         Casamento casamento = new Casamento();
+        casamento.setSlug(validarSlugDisponivel(request.slug()));
 
         casamento.setNomeNoivo(
                 validarNome(request.nomeNoivo(), "noivo"));
@@ -157,7 +161,7 @@ public class CasamentoService {
         // Salva o casamento
 
         Casamento casamentoSalvo =
-                casamentoRepository.save(casamento);
+                salvarNovoCasamento(casamento);
 
         // Cria e vincula os administradores
 
@@ -605,6 +609,107 @@ public class CasamentoService {
 
         return emailNormalizado;
     }
+
+ // =========================================================
+ // VALIDAR FORMATO DO SLUG
+ // =========================================================
+
+ private String validarSlug(String slug) {
+
+     if (slug == null || slug.isBlank()) {
+         throw new IllegalArgumentException(
+                 "O identificador do portal é obrigatório.");
+     }
+
+     if (slug.length() > 100) {
+         throw new IllegalArgumentException(
+                 "O slug não pode ultrapassar 100 caracteres.");
+     }
+
+     if (!slug.matches("^[a-z0-9]+(-[a-z0-9]+)*$")) {
+         throw new IllegalArgumentException(
+                 "Utilize apenas letras minúsculas, "
+                 + "números e hífens no slug.");
+     }
+
+     return slug;
+ }
+
+ // =========================================================
+ // CONSULTAR DISPONIBILIDADE DO SLUG
+ // =========================================================
+
+ @Transactional(readOnly = true)
+ @PreAuthorize("hasRole('MASTER_ADMIN')")
+ public boolean consultarDisponibilidadeSlug(String slug) {
+
+     String slugValidado = validarSlug(slug);
+
+     return !casamentoRepository.existsBySlug(slugValidado);
+ }
+
+ // =========================================================
+ // VALIDAR DISPONIBILIDADE PARA CADASTRO
+ // =========================================================
+
+ private String validarSlugDisponivel(String slug) {
+
+     String slugValidado = validarSlug(slug);
+
+     if (casamentoRepository.existsBySlug(slugValidado)) {
+         throw new IllegalStateException(
+                 "Este identificador já está sendo utilizado.");
+     }
+
+     return slugValidado;
+ }
+
+ // =========================================================
+ // PERSISTIR NOVO CASAMENTO
+ // =========================================================
+
+ private Casamento salvarNovoCasamento(Casamento casamento) {
+
+     try {
+
+         return casamentoRepository.saveAndFlush(casamento);
+
+     } catch (DataIntegrityViolationException exception) {
+
+         throw new IllegalStateException(
+                 "Não foi possível cadastrar o casamento. "
+                 + "Verifique a disponibilidade do identificador.",
+                 exception);
+     }
+ }
+
+//=========================================================
+//CONSULTAR CASAMENTO PUBLICO PELO SLUG
+//=========================================================
+
+@Transactional(readOnly = true)
+public CasamentoPublicoResponseDTO consultarCasamentoPublico(
+      String slug) {
+
+  String slugValidado = validarSlug(slug);
+
+  Casamento casamento = casamentoRepository
+          .findBySlug(slugValidado)
+          .filter(c -> Boolean.TRUE.equals(c.getAtivo()))
+          .orElseThrow(() ->
+                  new RecursoNaoEncontradoException(
+                          "Casamento não encontrado ou indisponível."));
+
+  return new CasamentoPublicoResponseDTO(
+          casamento.getId(),
+          casamento.getSlug(),
+          casamento.getNomeNoivo(),
+          casamento.getNomeNoiva(),
+          casamento.getDataEvento()
+  );
+}
+
+
 }
 
 // =============================================================

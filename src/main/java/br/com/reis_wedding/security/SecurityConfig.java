@@ -80,6 +80,15 @@ public class SecurityConfig {
                     .requestMatchers("/auth/login")
                         .permitAll()
 
+                     // =============================================
+                     // CONSULTA PUBLICA DE CASAMENTO PELO SLUG
+                     // =============================================
+
+                     .requestMatchers(
+                         HttpMethod.GET,
+                         "/public/casamentos/*"
+                     ).permitAll()
+
                     // =============================================
                     // RSVP PÚBLICO
                     // =============================================

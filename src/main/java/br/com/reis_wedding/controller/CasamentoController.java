@@ -23,6 +23,8 @@ import br.com.reis_wedding.dto.CadastroCasamentoRequestDTO;
 import br.com.reis_wedding.entity.Casamento;
 import br.com.reis_wedding.entity.Usuario;
 import br.com.reis_wedding.service.CasamentoService;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.CacheControl;
 
 @RestController
 @RequestMapping("/casamentos")
@@ -147,6 +149,27 @@ public class CasamentoController {
         return ResponseEntity.ok(
                 casamentoService.atualizarStatus(id, request));
     }
+
+ // =========================================================
+ // CONSULTAR DISPONIBILIDADE DO SLUG
+ // =========================================================
+
+ @GetMapping("/slug/disponibilidade")
+ @PreAuthorize("hasRole('MASTER_ADMIN')")
+ public ResponseEntity<Map<String, Object>> consultarDisponibilidadeSlug(
+         @RequestParam("slug") String slug) {
+
+     boolean disponivel =
+             casamentoService.consultarDisponibilidadeSlug(slug);
+
+     return ResponseEntity.ok()
+             .cacheControl(CacheControl.noStore())
+             .body(Map.of(
+                     "slug", slug,
+                     "disponivel", disponivel
+             ));
+ }
+
 }
 
 // FIM DO ARQUIVO - CASAMENTOCONTROLLER.JAVA - REIS WEDDING

@@ -46,6 +46,9 @@ public class Casamento {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
+    @Column(name = "slug", length = 100, unique = true)
+    private String slug;
+
     // =========================================================
     // CONFIGURACOES DE RECEBIMENTO VIA PIX
     // =========================================================
@@ -133,6 +136,14 @@ public class Casamento {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getSlug() {
+        return slug;
+    }
+
+    public void setSlug(String slug) {
+        this.slug = slug;
     }
 
     // =========================================================
