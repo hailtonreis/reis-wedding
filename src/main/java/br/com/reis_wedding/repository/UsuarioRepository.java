@@ -8,6 +8,7 @@ import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,6 +44,23 @@ public interface UsuarioRepository
     @Query("SELECT u FROM Usuario u WHERE u.id = :id")
     Optional<Usuario> buscarPorIdParaAtualizacao(
             @Param("id") Long id);
+
+    // =========================================================
+    // INVALIDAR TOKENS DOS ADMINISTRADORES DO CASAMENTO
+    // =========================================================
+
+    @Modifying(flushAutomatically = true)
+    @Query("""
+        UPDATE Usuario u
+           SET u.tokenVersion = u.tokenVersion + 1
+         WHERE u.casamento.id = :casamentoId
+           AND TRIM(u.role) IN (
+               'CASAMENTO_ADMIN',
+               'ROLE_CASAMENTO_ADMIN'
+           )
+        """)
+    int incrementarTokenVersionPorCasamento(
+            @Param("casamentoId") Long casamentoId);
 
 }
 

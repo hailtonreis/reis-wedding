@@ -3,6 +3,7 @@ package br.com.reis_wedding.service;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 import org.springframework.security.access.AccessDeniedException;
@@ -320,9 +321,30 @@ public class CasamentoService {
             throw new IllegalArgumentException("Informe o status do casamento.");
         }
 
-        Casamento casamento = buscarPorId(id);
+        // Bloqueia o registro durante a alteracao do status.
+        Casamento casamento = casamentoRepository
+                .buscarPorIdParaAtualizacao(id)
+                .orElseThrow(() ->
+                        new RecursoNaoEncontradoException(
+                                "Casamento não encontrado."));
+
+        // Verifica se houve alteracao efetiva do status.
+        boolean statusAlterado = !Objects.equals(
+                casamento.getAtivo(), request.ativo());
+
+        // Preserva as versoes quando o status nao mudar.
+        if (!statusAlterado) {
+            return casamento;
+        }
+
         casamento.setAtivo(request.ativo());
-        return casamentoRepository.save(casamento);
+        Casamento casamentoAtualizado =
+                casamentoRepository.save(casamento);
+
+        // Invalida os tokens dos administradores vinculados.
+        usuarioRepository.incrementarTokenVersionPorCasamento(id);
+
+        return casamentoAtualizado;
     }
 
     // =========================================================
