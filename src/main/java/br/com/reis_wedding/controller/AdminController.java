@@ -1,3 +1,4 @@
+
 package br.com.reis_wedding.controller;
 
 import java.util.LinkedHashMap;
@@ -91,7 +92,7 @@ public class AdminController {
 
     // =========================================================
     // CONSULTAR CASAMENTO DO ADMINISTRADOR
-    // ENDPOINT EXISTENTE
+    // IDENTIFICAÇÃO PERSONALIZADA DO PAINEL ADMINISTRATIVO
     // =========================================================
 
     @GetMapping("/casamento")
@@ -126,6 +127,10 @@ public class AdminController {
         resposta.put("dataEvento", casamento.getDataEvento());
         resposta.put("dataLimiteRsvp", casamento.getDataLimiteRsvp());
         resposta.put("ativo", casamento.getAtivo());
+
+        // Identifica o administrador autenticado no painel.
+
+        resposta.put("nomeAdministrador", usuario.getNome());
 
         return ResponseEntity.ok(resposta);
     }
