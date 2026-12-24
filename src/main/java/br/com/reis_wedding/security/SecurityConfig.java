@@ -30,6 +30,9 @@ public class SecurityConfig {
     @Value("${springdoc.swagger-ui.enabled:false}")
     private boolean swaggerEnabled;
 
+    @Value("${reis.wedding.cors.allowed-origins}")
+    private List<String> corsAllowedOrigins;
+
     public SecurityConfig(
             JwtAuthenticationFilter jwtAuthenticationFilter) {
 
@@ -232,12 +235,7 @@ public class SecurityConfig {
         CorsConfiguration configuration =
                 new CorsConfiguration();
 
-        configuration.setAllowedOrigins(
-            List.of(
-                "http://localhost:4200",
-                "http://localhost:4000"
-            )
-        );
+        configuration.setAllowedOrigins(corsAllowedOrigins);
 
         configuration.setAllowedMethods(
             List.of(
