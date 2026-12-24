@@ -10,7 +10,7 @@ import br.com.reis_wedding.repository.UsuarioRepository;
 import br.com.reis_wedding.service.UsuarioService;
 
 @Component
-@Profile("dev")
+@Profile({"dev", "bootstrap-admin"})
 public class AdminInitializer implements CommandLineRunner {
 
     private final UsuarioRepository usuarioRepository;
